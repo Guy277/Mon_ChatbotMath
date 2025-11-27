@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Assistant Maths CI</title>
+
+    <!-- ✅ Configuration de MathJax AVANT le chargement du script -->
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']], // Pour les formules en ligne
+                displayMath: [['$$', '$$'], ['\\[', '\\]']] // Pour les formules centrées
+            },
+            options: {
+                ignoreHtmlClass: 'comment|annotation|skip',
+                processHtmlClass: 'message'
+            }
+        };
+    </script>
+
+    <!-- ✅ Chargement du script MathJax APRÈS la configuration -->
+    <script id="MathJax-script" async 
+        src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js">
+    </script>
+
+    <style>
+        body {
+        margin: 0;
+        padding: 0;
+        height: 100vh;
+        display: flex;
+        justify-content: center;   /* Centre horizontalement */
+        align-items: center;       /* Centre verticalement */
+        background: linear-gradient(135deg, #e0f7fa, #f1f8e9);
+        font-family: 'Poppins', sans-serif;
+    }
+
+    /* Le conteneur du chatbot */
+    .chat-container {
+        background-color: #ffffff;
+        width: 90%;
+        max-width: 900px;
+        height: 90vh;
+        border-radius: 12px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+
+
+        .chat-header {
+            background-color: #007bff;
+            color: white;
+            padding: 15px;
+            border-top-left-radius: 8px;
+            border-top-right-radius: 8px;
+            text-align: center;
+            font-size: 1.2em;
+        }
+
+        #messages {
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto;
+            border-bottom: 1px solid #eee;
+        }
+
+        .message {
+            margin-bottom: 10px;
+            padding: 8px 12px;
+            border-radius: 18px;
+            max-width: 80%;
+            line-height: 1.5;
+            word-wrap: break-word;
+        }
+
+        .user-message {
+            background-color: #dcf8c6;
+            margin-left: auto;
+            text-align: right;
+        }
+
+        .bot-message {
+            background-color: #e9e9eb;
+            margin-right: auto;
+            text-align: left;
+        }
+
+        .loading {
+            font-style: italic;
+            color: #666;
+        }
+
+        #input-form {
+            display: flex;
+            padding: 15px;
+        }
+
+        #user-input {
+            flex-grow: 1;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 20px;
+            margin-right: 10px;
+            font-size: 1em;
+        }
+
+        #send-button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        #send-button:hover {
+            background-color: #0056b3;
+        }
+
+        /* ✅ Rendre les formules jolies et centrées */
+        .mjx-chtml {
+            display: block !important;
+            overflow-x: auto;
+            margin: 10px 0 !important;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="chat-container">
+    <div class="chat-header">
+        🎓 Assistant Maths Côte d'Ivoire 🇨🇮
+    </div>
+
+    <div id="messages">
+        <div class="message bot-message">
+            {{ initial_message }}
+        </div>
+    </div>
+
+    <form id="input-form">
+        <input type="text" id="user-input" placeholder="Entrez votre question ou exercice ici..." required>
+        <button type="submit" id="send-button">Envoyer</button>
+    </form>
+</div>
+
+<script>
+    const form = document.getElementById('input-form');
+    const input = document.getElementById('user-input');
+    const messagesDiv = document.getElementById('messages');
+
+    function addMessage(text, sender) {
+        const messageElement = document.createElement('div');
+        messageElement.classList.add('message', sender === 'user' ? 'user-message' : 'bot-message');
+
+        // Remplacer les sauts de ligne par <br> pour lisibilité
+        let formattedText = text.replace(/\n/g, '<br>');
+        messageElement.innerHTML = formattedText;
+
+        messagesDiv.appendChild(messageElement);
+
+        // ✅ Après ajout, rendre les formules avec MathJax
+        if (sender === 'bot' && window.MathJax) {
+            MathJax.typesetPromise([messageElement]).catch(err => console.error('MathJax Error:', err));
+        }
+
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const userMessage = input.value.trim();
+        if (userMessage === "") return;
+
+        addMessage(userMessage, 'user');
+        input.value = '';
+
+        const loadingMessage = document.createElement('div');
+        loadingMessage.classList.add('message', 'bot-message', 'loading');
+        loadingMessage.innerText = '... Réflexion en cours (Assistant CI) ...';
+        messagesDiv.appendChild(loadingMessage);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+        try {
+            const response = await fetch('/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: userMessage })
+            });
+
+            const data = await response.json();
+            loadingMessage.remove();
+            addMessage(data.response, 'bot');
+        } catch (error) {
+            console.error('Erreur lors de la requête:', error);
+            loadingMessage.remove();
+            addMessage("Désolé, une erreur de connexion est survenue. Vérifie si le serveur Python est bien lancé et que la clé API est valide.", 'bot');
+        }
+    });
+</script>
+
+</body>
+</html>
